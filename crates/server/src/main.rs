@@ -4,7 +4,10 @@ use clap::{Parser, Subcommand};
 use feed::kraken::{self, Precision};
 use std::time::Duration;
 
+mod core_thread;
 mod loadtest;
+mod serve;
+mod ws;
 
 #[derive(Parser)]
 #[command(about = "Limit order book driven by Kraken's public book feed")]
@@ -39,6 +42,22 @@ enum Cmd {
     },
     /// Rebuild the book from a recording and verify every checksum.
     Replay { path: String },
+    /// Run the live view: core thread, feed (live or replay) and the web server.
+    Serve {
+        /// Starting source; the page can switch it.
+        #[arg(long, value_enum, default_value_t = core_thread::Mode::Replay)]
+        mode: core_thread::Mode,
+        /// Recording used in replay mode (looped at 1x speed).
+        #[arg(long, default_value = "data/btcusd-5min.jsonl")]
+        data: String,
+        #[arg(long, env = "ADDR", default_value = "0.0.0.0:8080")]
+        addr: String,
+        #[arg(long, default_value = "web")]
+        web: String,
+        /// Synthetic orders per second fed to the matching engine.
+        #[arg(long, default_value_t = 5_000)]
+        rate: u64,
+    },
     /// Drive the matching engine with seeded synthetic flow and report throughput and latency.
     Loadtest {
         #[arg(long, value_enum, default_value_t = loadtest::Engine::Btree)]
@@ -60,9 +79,29 @@ struct Stats {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    let p = Precision {
+        price: cli.price_decimals,
+        qty: cli.qty_decimals,
+    };
     if let Cmd::Loadtest { engine, ops, seed } = cli.cmd {
         loadtest::run(engine, ops, seed);
         return Ok(());
+    }
+    if let Cmd::Serve {
+        mode,
+        data,
+        addr,
+        web,
+        rate,
+    } = cli.cmd
+    {
+        let cfg = core_thread::Config {
+            precision: p,
+            depth: cli.depth,
+            rate,
+            seed: 42,
+        };
+        return serve::run(cfg, cli.symbol, mode, data, addr, web).await;
     }
     let p = Precision {
         price: cli.price_decimals,
@@ -71,7 +110,7 @@ async fn main() -> Result<()> {
     let mut book = L2Book::new(cli.depth);
     let mut stats = Stats::default();
     match cli.cmd {
-        Cmd::Loadtest { .. } => unreachable!(),
+        Cmd::Loadtest { .. } | Cmd::Serve { .. } => unreachable!(),
         Cmd::Replay { path } => {
             for rec in feed::replay::read(&path)? {
                 check(&mut book, &mut stats, &rec?.raw, p)?;

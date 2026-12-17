@@ -13,8 +13,13 @@ path = "src/main.rs"
 [dependencies]
 book = { path = "../book" }
 feed = { path = "../feed" }
-anyhow = "1"
-clap = { version = "4", features = ["derive"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal"] }
 flow = { path = "../flow" }
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4", features = ["derive", "env"] }
+crossbeam-channel = "0.5"
 hdrhistogram = { version = "7", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "sync"] }
+tower-http = { version = "0.7", features = ["fs"] }

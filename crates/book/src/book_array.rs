@@ -78,6 +78,11 @@ impl ArrayBook {
         }
     }
 
+    /// True if a limit order at `price` can rest in this book's window.
+    pub fn in_window(&self, price: Price) -> bool {
+        (self.base..self.base + self.bids.len() as Price).contains(&price)
+    }
+
     pub fn best_bid(&self) -> Option<Price> {
         self.best_bid.map(|i| self.base + i as Price)
     }
