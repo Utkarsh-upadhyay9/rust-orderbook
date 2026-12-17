@@ -1,5 +1,7 @@
 # rust-orderbook
 
+[![ci](https://github.com/Utkarsh-upadhyay9/rust-orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/Utkarsh-upadhyay9/rust-orderbook/actions/workflows/ci.yml)
+
 A price-time-priority limit order book and matching engine in Rust. It runs against Kraken's public WebSocket v2 book feed (live) or a recorded `.jsonl` burst (replay), and a static page draws the book, the trade tape and latency live.
 
 > The matching engine is driven by **synthetic order flow** around the live mid-price and by recorded exchange data. It never sends orders to an exchange and never trades real money.
@@ -81,7 +83,7 @@ Every number here comes from a command anyone can rerun. Details and both runs o
 | Speedup from the profiled hasher fix | 1.8× (12.1M → 21.6M ops/s) | see RESULTS.md |
 | Property-test cases per run | 30,000 (10,000 per property, 3 properties) | `PROPTEST_CASES=10000 cargo test --release` |
 | Checksum mismatches, 5-min recorded BTC/USD replay | 0 of 69,853 | `cargo run --release -- replay data/btcusd-5min.jsonl` |
-| Checksum mismatches over 30 min live | not measured yet | `cargo run --release -- live --secs 1800` |
+| Checksum mismatches over 30 min live BTC/USD | 0 of 322,789 (Dec 17, 2026) | `cargo run --release -- live --secs 1800` |
 
 ## Run it
 
