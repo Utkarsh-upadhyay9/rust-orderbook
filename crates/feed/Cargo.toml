@@ -1,0 +1,17 @@
+[package]
+name = "feed"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+book = { path = "../book" }
+anyhow = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "fs"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+# Pick rustls's crypto provider explicitly; tungstenite enables none.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
