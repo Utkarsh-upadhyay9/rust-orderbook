@@ -28,3 +28,20 @@ jobs:
         run: |
           for i in $(seq 30); do curl -fsS https://rust-orderbook-live.fly.dev/health && exit 0; sleep 5; done
           exit 1
+      - name: Public /ws streams snapshots
+        if: env.FLY_API_TOKEN != ''
+        run: |
+          pip install -q websockets
+          python - <<'PY'
+          import asyncio, json, websockets
+          async def main():
+              async with websockets.connect("wss://rust-orderbook-live.fly.dev/ws", open_timeout=20) as ws:
+                  for _ in range(30):
+                      s = json.loads(await asyncio.wait_for(ws.recv(), 20))
+                  print(s["mode"], s["stats"])
+                  assert s["stats"]["checksums"] > 0, "no book data yet"
+          asyncio.run(main())
+          PY
+      - name: Recent app logs
+        if: always() && env.FLY_API_TOKEN != ''
+        run: flyctl logs --no-tail | tail -40
