@@ -45,11 +45,9 @@ struct TapeEntry {
 
 #[derive(Serialize, Default)]
 struct Stats {
-    feed_msgs: u64,
     checksums: u64,
     mismatches: u64,
     orders: u64,
-    trades: u64,
     ops_per_sec: f64,
     p50_us: f64,
     p99_us: f64,
@@ -97,7 +95,6 @@ pub fn run(cfg: Config, rx: Receiver<Input>, out: broadcast::Sender<String>, res
     loop {
         match rx.recv_timeout(Duration::from_millis(1)) {
             Ok(Input::Raw(raw)) => {
-                stats.feed_msgs += 1;
                 match kraken::parse(&raw, cfg.precision) {
                     Ok(Some(m)) => {
                         stats.checksums += 1;
@@ -155,29 +152,24 @@ pub fn run(cfg: Config, rx: Receiver<Input>, out: broadcast::Sender<String>, res
                     continue;
                 }
                 let t = Instant::now();
-                let side = match op {
-                    Op::Submit(o) => Some(o.side),
-                    Op::Cancel(_) => None,
-                };
-                let trades = match op {
-                    Op::Submit(o) => book.submit(o).trades,
+                let (side, trades) = match op {
+                    Op::Submit(o) => (o.side, book.submit(o).trades),
                     Op::Cancel(id) => {
                         book.cancel(id);
-                        Vec::new()
+                        (Side::Buy, Vec::new())
                     }
                 };
                 hist.saturating_record(t.elapsed().as_nanos() as u64);
                 stats.orders += 1;
                 window_ops += 1;
-                stats.trades += trades.len() as u64;
+                let side = match side {
+                    Side::Buy => "buy",
+                    Side::Sell => "sell",
+                };
                 for tr in trades {
                     if tape.len() == 40 {
                         tape.pop_back();
                     }
-                    let side = match side.expect("trades come from submits") {
-                        Side::Buy => "buy",
-                        Side::Sell => "sell",
-                    };
                     tape.push_front(TapeEntry {
                         t_ms: now_ms(),
                         side,

@@ -83,34 +83,28 @@ async fn main() -> Result<()> {
         price: cli.price_decimals,
         qty: cli.qty_decimals,
     };
-    if let Cmd::Loadtest { engine, ops, seed } = cli.cmd {
-        loadtest::run(engine, ops, seed);
-        return Ok(());
-    }
-    if let Cmd::Serve {
-        mode,
-        data,
-        addr,
-        web,
-        rate,
-    } = cli.cmd
-    {
-        let cfg = core_thread::Config {
-            precision: p,
-            depth: cli.depth,
-            rate,
-            seed: 42,
-        };
-        return serve::run(cfg, cli.symbol, mode, data, addr, web).await;
-    }
-    let p = Precision {
-        price: cli.price_decimals,
-        qty: cli.qty_decimals,
-    };
     let mut book = L2Book::new(cli.depth);
     let mut stats = Stats::default();
     match cli.cmd {
-        Cmd::Loadtest { .. } | Cmd::Serve { .. } => unreachable!(),
+        Cmd::Loadtest { engine, ops, seed } => {
+            loadtest::run(engine, ops, seed);
+            return Ok(());
+        }
+        Cmd::Serve {
+            mode,
+            data,
+            addr,
+            web,
+            rate,
+        } => {
+            let cfg = core_thread::Config {
+                precision: p,
+                depth: cli.depth,
+                rate,
+                seed: 42,
+            };
+            return serve::run(cfg, cli.symbol, mode, data, addr, web).await;
+        }
         Cmd::Replay { path } => {
             for rec in feed::replay::read(&path)? {
                 check(&mut book, &mut stats, &rec?.raw, p)?;

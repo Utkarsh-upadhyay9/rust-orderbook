@@ -56,33 +56,21 @@ const time = (ms) => {
   return t.toLocaleTimeString([], { hour12: false }) + "." + String(t.getMilliseconds()).padStart(3, "0");
 };
 
-// Depth rows: cumulative size from the touch, as a share of the larger side, drawn as a bar behind the row.
-function levels(el, lv, side, pd, scale) {
-  if (!lv.length) return rows(el, [], side === "bid" ? "No bids yet" : "No asks yet");
-  let t = 0;
-  const trs = lv.map(([p, q]) => {
-    t += q;
-    const tr = document.createElement("tr");
-    tr.className = "lvl " + side;
-    const bar = document.createElement("span");
-    bar.className = "bar"; bar.style.width = (100 * t / scale).toFixed(1) + "%";
-    const cells = side === "bid" ? [[num(q)], [fmt(p, pd), "buy"]] : [[fmt(p, pd), "sell"], [num(q)]];
-    for (const [text, cls] of cells) { const td = document.createElement("td"); td.textContent = text; td.className = "num" + (cls ? " " + cls : ""); tr.append(td); }
-    tr.firstChild.prepend(bar);
-    return tr;
-  });
-  el.replaceChildren(...trs);
-}
-
-function rows(el, cells, empty) {
+// bars: optional [side, width %] per row, drawn behind it as cumulative depth.
+function rows(el, cells, empty, bars) {
   if (!cells.length) {
     const tr = document.createElement("tr"), td = document.createElement("td");
     tr.className = "placeholder"; td.colSpan = el.closest("table").querySelectorAll("th").length; td.textContent = empty;
     tr.append(td); el.replaceChildren(tr); return;
   }
-  el.replaceChildren(...cells.map((c) => {
+  el.replaceChildren(...cells.map((c, i) => {
     const tr = document.createElement("tr");
     for (const [text, cls] of c) { const td = document.createElement("td"); td.textContent = text; td.className = "num" + (cls ? " " + cls : ""); tr.append(td); }
+    if (bars) {
+      const bar = document.createElement("span");
+      bar.className = "bar"; bar.style.width = bars[i][1] + "%";
+      tr.className = "lvl " + bars[i][0]; tr.firstChild.prepend(bar);
+    }
     return tr;
   }));
 }
@@ -174,8 +162,9 @@ function render() {
   const eb = s.engine.bids.slice(0, 12), ea = s.engine.asks.slice(0, 12);
   const sum = (lv) => lv.reduce((t, [, q]) => t + q, 0);
   const scale = Math.max(sum(eb), sum(ea), 1);
-  levels($("ebids"), eb, "bid", pd, scale);
-  levels($("easks"), ea, "ask", pd, scale);
+  const bars = (lv, side) => { let t = 0; return lv.map(([, q]) => [side, (100 * (t += q) / scale).toFixed(1)]); };
+  rows($("ebids"), eb.map(([p, q]) => [[num(q)], [fmt(p, pd), "buy"]]), "No bids yet", bars(eb, "bid"));
+  rows($("easks"), ea.map(([p, q]) => [[fmt(p, pd), "sell"], [num(q)]]), "No asks yet", bars(ea, "ask"));
   $("espread").textContent = eb.length && ea.length ? `spread ${fmt(ea[0][0] - eb[0][0], pd)} USD` : "";
   rows($("tape"), s.tape.slice(0, 20).map((t) => [
     [time(t.t_ms)], [t.side === "buy" ? "Buy" : "Sell", t.side], [fmt(t.price, pd), t.side], [num(t.qty)],
