@@ -3,7 +3,6 @@
 //! Cancel is O(1): id -> slab key, then unlink.
 use crate::types::*;
 use slab::Slab;
-use std::collections::HashMap;
 
 const NIL: u32 = u32::MAX;
 
@@ -40,7 +39,7 @@ pub struct ArrayBook {
     best_ask: Option<usize>,
     resting: [usize; 2],
     nodes: Slab<Node>,
-    index: HashMap<OrderId, u32>,
+    index: IdMap<u32>,
 }
 
 fn s(side: Side) -> usize {
@@ -59,7 +58,7 @@ impl ArrayBook {
             best_ask: None,
             resting: [0; 2],
             nodes: Slab::with_capacity(1 << 16),
-            index: HashMap::with_capacity(1 << 16),
+            index: IdMap::with_capacity_and_hasher(1 << 16, Default::default()),
         }
     }
 

@@ -1,5 +1,5 @@
 use crate::types::*;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 /// One FIFO queue of resting orders per price level.
 pub type Level = VecDeque<Order>;
@@ -9,7 +9,7 @@ pub struct Book {
     pub(crate) bids: BTreeMap<Price, Level>,
     pub(crate) asks: BTreeMap<Price, Level>,
     /// Where each resting order lives, so cancel can find its level.
-    pub(crate) index: HashMap<OrderId, (Side, Price)>,
+    pub(crate) index: IdMap<(Side, Price)>,
 }
 
 impl Book {
