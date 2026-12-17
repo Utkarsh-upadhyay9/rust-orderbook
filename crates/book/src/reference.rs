@@ -65,30 +65,13 @@ impl RefBook {
 
     /// Top `n` levels as (price, total qty), best first.
     pub fn depth(&self, side: Side, n: usize) -> Vec<(Price, Qty)> {
-        let mut prices: Vec<Price> = self
-            .orders
-            .iter()
-            .filter(|o| o.side == side)
-            .map(|o| o.price)
-            .collect();
-        prices.sort_unstable();
-        prices.dedup();
-        if side == Side::Buy {
-            prices.reverse();
+        let mut levels = std::collections::BTreeMap::new();
+        for o in self.orders.iter().filter(|o| o.side == side) {
+            *levels.entry(o.price).or_insert(0) += o.qty;
         }
-        prices
-            .into_iter()
-            .take(n)
-            .map(|p| {
-                (
-                    p,
-                    self.orders
-                        .iter()
-                        .filter(|o| o.side == side && o.price == p)
-                        .map(|o| o.qty)
-                        .sum(),
-                )
-            })
-            .collect()
+        match side {
+            Side::Buy => levels.into_iter().rev().take(n).collect(),
+            Side::Sell => levels.into_iter().take(n).collect(),
+        }
     }
 }

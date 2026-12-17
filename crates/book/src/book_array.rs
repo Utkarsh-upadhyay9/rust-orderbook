@@ -83,22 +83,6 @@ impl ArrayBook {
         (self.base..self.base + self.bids.len() as Price).contains(&price)
     }
 
-    pub fn best_bid(&self) -> Option<Price> {
-        self.best_bid.map(|i| self.base + i as Price)
-    }
-
-    pub fn best_ask(&self) -> Option<Price> {
-        self.best_ask.map(|i| self.base + i as Price)
-    }
-
-    pub fn len(&self) -> usize {
-        self.nodes.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
-    }
-
     fn rest(&mut self, o: Order) {
         let i = self.slot(o.price);
         let tail = self.levels(o.side)[i].tail;
