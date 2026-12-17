@@ -16,3 +16,5 @@ feed = { path = "../feed" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal"] }
+flow = { path = "../flow" }
+hdrhistogram = { version = "7", default-features = false }

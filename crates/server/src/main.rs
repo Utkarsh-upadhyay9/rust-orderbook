@@ -4,6 +4,8 @@ use clap::{Parser, Subcommand};
 use feed::kraken::{self, Precision};
 use std::time::Duration;
 
+mod loadtest;
+
 #[derive(Parser)]
 #[command(about = "Limit order book driven by Kraken's public book feed")]
 struct Cli {
@@ -37,6 +39,15 @@ enum Cmd {
     },
     /// Rebuild the book from a recording and verify every checksum.
     Replay { path: String },
+    /// Drive the matching engine with seeded synthetic flow and report throughput and latency.
+    Loadtest {
+        #[arg(long, value_enum, default_value_t = loadtest::Engine::Btree)]
+        engine: loadtest::Engine,
+        #[arg(long, default_value_t = 2_000_000)]
+        ops: usize,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
 }
 
 #[derive(Default, Debug)]
@@ -49,6 +60,10 @@ struct Stats {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Cmd::Loadtest { engine, ops, seed } = cli.cmd {
+        loadtest::run(engine, ops, seed);
+        return Ok(());
+    }
     let p = Precision {
         price: cli.price_decimals,
         qty: cli.qty_decimals,
@@ -56,6 +71,7 @@ async fn main() -> Result<()> {
     let mut book = L2Book::new(cli.depth);
     let mut stats = Stats::default();
     match cli.cmd {
+        Cmd::Loadtest { .. } => unreachable!(),
         Cmd::Replay { path } => {
             for rec in feed::replay::read(&path)? {
                 check(&mut book, &mut stats, &rec?.raw, p)?;

@@ -1,0 +1,11 @@
+[package]
+name = "flow"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+book = { path = "../book" }
+rand = "0.10"
