@@ -5,74 +5,114 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rust-orderbook: live BTC/USD book and matching engine</title>
 <style>
-  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#d6dde6; --dim:#8892a0; --bid:#3fb68b; --ask:#e5534b; }
+  :root {
+    --bg:#0d1117; --panel:#151a21; --line:#262d37; --line-soft:#1d232c;
+    --text:#e6ebf1; --dim:#8b95a3; --faint:#5d6672;
+    --bid:#34b27b; --ask:#e5534b; --accent:#58a6ff; --warn:#d29922;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  header { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
-  h1 { font-size:16px; margin:0; font-weight:600; }
-  .toggle { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
-  .toggle button { background:none; color:var(--dim); border:0; padding:6px 14px; font:inherit; cursor:pointer; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 var(--sans); }
+  .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+  header { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); }
+  h1 { font-size:15px; margin:0; font-weight:600; letter-spacing:-.01em; }
+  h1 span { color:var(--dim); font-weight:500; }
+  .toggle { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .toggle button { background:none; color:var(--dim); border:0; min-height:32px; padding:0 14px; font:500 13px var(--sans); cursor:pointer; }
+  .toggle button + button { border-left:1px solid var(--line); }
+  .toggle button:hover { color:var(--text); }
   .toggle button[aria-pressed="true"] { background:var(--panel); color:var(--text); }
-  .toggle button:focus-visible { outline:2px solid #58a6ff; outline-offset:-2px; }
-  #status { color:var(--dim); }
-  main { display:grid; grid-template-columns: minmax(0,2fr) minmax(260px,1fr); gap:16px; padding:16px; }
-  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
-  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 8px; font-weight:600; }
-  canvas { width:100%; height:300px; display:block; }
-  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:8px; }
-  .stat { border:1px solid var(--line); border-radius:6px; padding:8px; }
-  .stat b { display:block; font-size:18px; font-weight:600; }
-  .stat span { color:var(--dim); font-size:12px; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
-  td, th { text-align:right; padding:2px 6px; }
-  th { color:var(--dim); font-weight:400; font-size:12px; }
+  .toggle button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .status { display:inline-flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); }
+  .status[data-state="ok"] .dot { background:var(--bid); }
+  .status[data-state="down"] .dot { background:var(--ask); }
+  .spacer { flex:1; }
+  .src { color:var(--faint); font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:16px; padding:16px 20px 24px; max-width:1440px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; padding:12px; } header { padding:12px; } }
+  .col { display:grid; gap:16px; align-content:start; min-width:0; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px 16px; min-width:0; }
+  .head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
+  h2 { font-size:13px; margin:0; font-weight:600; color:var(--text); }
+  .meta { color:var(--dim); font-size:12px; }
+  .chart { position:relative; height:280px; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .empty[hidden] { display:none; }
+  .empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--dim); font-size:13px; }
+  .tiles { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+  .tiles.three { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  @media (max-width: 520px) { .tiles { grid-template-columns:repeat(2, minmax(0,1fr)); } .tiles.three { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  .tile { border:1px solid var(--line-soft); background:var(--bg); border-radius:8px; padding:10px 12px; min-width:0; }
+  .tile b { display:block; font-size:20px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile span { color:var(--dim); font-size:12px; }
+  .tile[data-bad="true"] b { color:var(--ask); }
+  .note { color:var(--dim); font-size:12px; margin:10px 0 0; }
+  table { width:100%; border-collapse:collapse; }
+  th { color:var(--dim); font:500 12px var(--sans); text-align:right; padding:0 8px 6px; border-bottom:1px solid var(--line-soft); }
+  td { text-align:right; padding:3px 8px; font-size:13px; }
+  th:first-child, td:first-child { padding-left:0; } th:last-child, td:last-child { padding-right:0; }
+  tbody tr:nth-child(even) td { background:rgba(255,255,255,.015); }
   .buy { color:var(--bid); } .sell { color:var(--ask); }
-  .books { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .note { color:var(--dim); font-size:12px; margin:8px 0 0; }
+  .books { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .spread { color:var(--dim); font-size:12px; text-align:center; margin-top:8px; }
+  .placeholder td { color:var(--faint); text-align:center; padding:16px 0; }
 </style>
 </head>
 <body>
 <header>
-  <h1>rust-orderbook · BTC/USD</h1>
+  <h1>rust-orderbook <span>· BTC/USD</span></h1>
   <div class="toggle" role="group" aria-label="Data source">
-    <button id="live" aria-pressed="false">Live</button>
-    <button id="replay" aria-pressed="false">Replay</button>
+    <button id="live" type="button" aria-pressed="false">Live</button>
+    <button id="replay" type="button" aria-pressed="false">Replay</button>
   </div>
-  <span id="status" role="status">connecting…</span>
+  <span class="status" id="status" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="status-text">Connecting…</span></span>
+  <span class="spacer"></span>
+  <span class="src">Kraken WebSocket v2 · synthetic order flow · no real orders</span>
 </header>
 <main>
-  <div style="display:grid; gap:16px; min-width:0; align-content:start">
+  <div class="col">
     <section>
-      <h2>Kraken book depth (cumulative)</h2>
-      <canvas id="depth" aria-label="Cumulative depth chart of the mirrored Kraken book"></canvas>
-      <p class="note">Mirrored from Kraken's public WebSocket v2 feed. Every update is verified against Kraken's CRC32 checksum.</p>
+      <div class="head"><h2>Kraken book depth</h2><span class="meta num" id="depth-meta"></span></div>
+      <div class="chart">
+        <canvas id="depth" role="img" aria-label="Cumulative bid and ask depth of the mirrored Kraken book"></canvas>
+        <div class="empty" id="depth-empty">Waiting for the first book snapshot…</div>
+      </div>
+      <p class="note">Mirrored from Kraken's public feed. Every update is checked against Kraken's CRC32 checksum.</p>
     </section>
     <section>
-      <h2>Engine</h2>
-      <div class="stats">
-        <div class="stat"><b id="ops">–</b><span>orders/sec</span></div>
-        <div class="stat"><b id="p50">–</b><span>p50 µs</span></div>
-        <div class="stat"><b id="p99">–</b><span>p99 µs</span></div>
-        <div class="stat"><b id="p999">–</b><span>p99.9 µs</span></div>
-        <div class="stat"><b id="orders">–</b><span>orders processed</span></div>
-        <div class="stat"><b id="checks">–</b><span>checksums verified</span></div>
-        <div class="stat"><b id="mism">–</b><span>checksum mismatches</span></div>
+      <div class="head"><h2>Matching engine</h2><span class="meta">per order, last 10 s</span></div>
+      <div class="tiles">
+        <div class="tile"><b class="num" id="ops">–</b><span>orders / sec</span></div>
+        <div class="tile"><b class="num" id="p50">–</b><span>p50 latency (µs)</span></div>
+        <div class="tile"><b class="num" id="p99">–</b><span>p99 latency (µs)</span></div>
+        <div class="tile"><b class="num" id="p999">–</b><span>p99.9 latency (µs)</span></div>
       </div>
-      <p class="note">The matching engine runs on synthetic orders around the live mid. It never sends orders to an exchange. Latency is per order, last 10 s.</p>
+      <p class="note">The engine runs on synthetic orders around the live mid. It never sends orders to an exchange.</p>
+    </section>
+    <section>
+      <div class="head"><h2>Feed integrity</h2><span class="meta">since server start</span></div>
+      <div class="tiles three">
+        <div class="tile"><b class="num" id="checks">–</b><span>checksums verified</span></div>
+        <div class="tile" id="mism-tile"><b class="num" id="mism">–</b><span>mismatches</span></div>
+        <div class="tile"><b class="num" id="orders">–</b><span>orders processed</span></div>
+      </div>
     </section>
   </div>
-  <div style="display:grid; gap:16px; min-width:0; align-content:start">
+  <div class="col">
     <section>
-      <h2>Engine book (top 12)</h2>
+      <div class="head"><h2>Engine book</h2><span class="meta">top 12 · size in lots</span></div>
       <div class="books">
-        <table><thead><tr><th>bid qty</th><th>price</th></tr></thead><tbody id="ebids"></tbody></table>
-        <table><thead><tr><th>price</th><th>ask qty</th></tr></thead><tbody id="easks"></tbody></table>
+        <table><thead><tr><th scope="col">Size</th><th scope="col">Bid (USD)</th></tr></thead><tbody id="ebids"><tr class="placeholder"><td colspan="2">No bids yet</td></tr></tbody></table>
+        <table><thead><tr><th scope="col">Ask (USD)</th><th scope="col">Size</th></tr></thead><tbody id="easks"><tr class="placeholder"><td colspan="2">No asks yet</td></tr></tbody></table>
       </div>
+      <div class="spread num" id="espread"></div>
     </section>
     <section>
-      <h2>Trade tape</h2>
-      <table><thead><tr><th>time</th><th>side</th><th>price</th><th>qty</th></tr></thead><tbody id="tape"></tbody></table>
+      <div class="head"><h2>Trade tape</h2><span class="meta">latest 20 · size in lots</span></div>
+      <table><thead><tr><th scope="col">Time</th><th scope="col">Side</th><th scope="col">Price (USD)</th><th scope="col">Size</th></tr></thead>
+      <tbody id="tape"><tr class="placeholder"><td colspan="4">No trades yet</td></tr></tbody></table>
     </section>
   </div>
 </main>
