@@ -2,16 +2,17 @@ use crate::book::Book;
 use crate::types::*;
 
 impl Book {
-    /// Matches an incoming order with price-time priority and returns the fills.
+    /// Matches an incoming order with price-time priority.
     /// Limit remainders rest; Market and IOC remainders are dropped.
+    /// A resting order from the same owner is cancelled instead of traded.
     /// Panics on a duplicate resting id: ids are the caller's contract.
-    pub fn submit(&mut self, mut o: Order) -> Vec<Trade> {
+    pub fn submit(&mut self, mut o: Order) -> Outcome {
         assert!(
             !self.index.contains_key(&o.id),
             "duplicate order id {}",
             o.id
         );
-        let mut trades = Vec::new();
+        let mut out = Outcome::default();
         while o.qty > 0 {
             let best = match o.side {
                 Side::Buy => self.best_ask(),
@@ -36,8 +37,14 @@ impl Book {
                 let Some(maker) = level.front_mut() else {
                     break;
                 };
+                if maker.owner == o.owner {
+                    let m = level.pop_front().expect("front exists");
+                    index.remove(&m.id);
+                    out.self_cancelled.push(m);
+                    continue;
+                }
                 let qty = o.qty.min(maker.qty);
-                trades.push(Trade {
+                out.trades.push(Trade {
                     taker: o.id,
                     maker: maker.id,
                     price,
@@ -58,6 +65,6 @@ impl Book {
         if o.qty > 0 && o.kind == OrderKind::Limit {
             self.rest(o);
         }
-        trades
+        out
     }
 }

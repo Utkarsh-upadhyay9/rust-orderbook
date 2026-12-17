@@ -8,10 +8,10 @@ pub struct RefBook {
 }
 
 impl RefBook {
-    pub fn submit(&mut self, mut o: Order) -> Vec<Trade> {
-        let mut trades = Vec::new();
-        loop {
-            // Best opposite price, earliest arrival wins ties.
+    pub fn submit(&mut self, mut o: Order) -> Outcome {
+        let mut out = Outcome::default();
+        while o.qty > 0 {
+            // Best opposite price that crosses; earliest arrival wins ties.
             let best = self
                 .orders
                 .iter()
@@ -33,12 +33,14 @@ impl RefBook {
                     )
                 })
                 .map(|(i, _)| i);
-            let (Some(i), true) = (best, o.qty > 0) else {
-                break;
-            };
+            let Some(i) = best else { break };
+            if self.orders[i].owner == o.owner {
+                out.self_cancelled.push(self.orders.remove(i));
+                continue;
+            }
             let m = &mut self.orders[i];
             let qty = o.qty.min(m.qty);
-            trades.push(Trade {
+            out.trades.push(Trade {
                 taker: o.id,
                 maker: m.id,
                 price: m.price,
@@ -53,7 +55,7 @@ impl RefBook {
         if o.qty > 0 && o.kind == OrderKind::Limit {
             self.orders.push(o);
         }
-        trades
+        out
     }
 
     pub fn cancel(&mut self, id: OrderId) -> Option<Order> {

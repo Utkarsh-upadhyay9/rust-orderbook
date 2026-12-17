@@ -40,6 +40,15 @@ impl Book {
         self.index.is_empty()
     }
 
+    /// Total resting qty on one side.
+    pub fn total_qty(&self, side: Side) -> Qty {
+        let levels = match side {
+            Side::Buy => &self.bids,
+            Side::Sell => &self.asks,
+        };
+        levels.values().flatten().map(|o| o.qty).sum()
+    }
+
     /// Top `n` levels as (price, total qty), best first.
     pub fn depth(&self, side: Side, n: usize) -> Vec<(Price, Qty)> {
         let sum = |(p, l): (&Price, &Level)| (*p, l.iter().map(|o| o.qty).sum());

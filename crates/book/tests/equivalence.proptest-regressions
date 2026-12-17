@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 17af8a0e2bf1838256673faea557335b97cc023694349f4aebeb621b43e551a0 # shrinks to ops = [Submit(0, Buy, Market, 95, 1), Submit(0, Buy, Limit, 95, 1), Submit(0, Buy, Limit, 95, 1), Submit(1, Buy, Limit, 96, 1), Submit(1, Sell, Limit, 95, 1)]

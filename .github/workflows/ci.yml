@@ -5,8 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.0
         with: { components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo test --release
+        env: { PROPTEST_CASES: "10000" }
+      - name: Replay recorded feed, 0 checksum mismatches
+        run: cargo run --release -- replay data/btcusd-5min.jsonl
