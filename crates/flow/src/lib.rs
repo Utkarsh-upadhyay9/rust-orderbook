@@ -3,6 +3,7 @@
 use book::{Order, OrderId, OrderKind, Price, Side};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
+use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
@@ -23,6 +24,9 @@ pub struct Params {
     /// Furthest a price may sit from mid, in ticks.
     pub max_offset: i64,
     pub owners: u32,
+    /// Cancel the oldest order instead of a random one, so liquidity left at a
+    /// stale mid decays first. The live view uses this to follow a fast-moving mid.
+    pub cancel_oldest: bool,
 }
 
 impl Default for Params {
@@ -34,6 +38,7 @@ impl Default for Params {
             cross_ratio: 0.1,
             max_offset: 2_000,
             owners: 100,
+            cancel_oldest: false,
         }
     }
 }
@@ -43,7 +48,7 @@ pub struct Flow {
     pub mid: Price,
     anchor: Price,
     next_id: OrderId,
-    live: Vec<OrderId>,
+    live: VecDeque<OrderId>,
     p: Params,
 }
 
@@ -54,7 +59,7 @@ impl Flow {
             mid,
             anchor: mid,
             next_id: 1,
-            live: Vec::new(),
+            live: VecDeque::new(),
             p,
         }
     }
@@ -68,8 +73,11 @@ impl Flow {
             self.mid = (self.mid + step).clamp(self.anchor - half, self.anchor + half);
         }
         if !self.live.is_empty() && self.rng.random_bool(self.p.cancel_ratio) {
+            if self.p.cancel_oldest {
+                return Op::Cancel(self.live.pop_front().expect("non-empty"));
+            }
             let i = self.rng.random_range(0..self.live.len());
-            return Op::Cancel(self.live.swap_remove(i));
+            return Op::Cancel(self.live.swap_remove_back(i).expect("index in range"));
         }
         let side = if self.rng.random_bool(0.5) {
             Side::Buy
@@ -95,7 +103,7 @@ impl Flow {
         let id = self.next_id;
         self.next_id += 1;
         if kind == OrderKind::Limit {
-            self.live.push(id);
+            self.live.push_back(id);
         }
         let owner = self.rng.random_range(0..self.p.owners);
         let qty = self.rng.random_range(1..=100);

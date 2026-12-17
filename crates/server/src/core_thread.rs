@@ -131,6 +131,7 @@ pub fn run(cfg: Config, rx: Receiver<Input>, out: broadcast::Sender<String>, res
             let (_, flow) = engine.get_or_insert_with(|| {
                 let p = Params {
                     max_offset: 4_000,
+                    cancel_oldest: true,
                     ..Params::default()
                 };
                 (

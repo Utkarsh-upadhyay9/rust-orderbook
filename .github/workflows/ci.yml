@@ -18,3 +18,13 @@ jobs:
         run: |
           ./target/release/orderbook loadtest --engine btree --ops 500000
           ./target/release/orderbook loadtest --engine array --ops 500000
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t rust-orderbook .
+      - name: Container serves /health in replay mode
+        run: |
+          docker run -d --name ob -p 8080:8080 rust-orderbook serve --mode replay
+          for i in $(seq 30); do curl -fs localhost:8080/health && exit 0; sleep 1; done
+          docker logs ob; exit 1

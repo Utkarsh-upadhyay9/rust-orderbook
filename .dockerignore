@@ -1,0 +1,5 @@
+target
+.git
+docs
+# The base image pins Rust 1.97; skip rustup sync.
+rust-toolchain.toml
