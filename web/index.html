@@ -7,27 +7,34 @@
 <style>
   :root {
     --bg:#0d1117; --panel:#151a21; --line:#262d37; --line-soft:#1d232c;
-    --text:#e6ebf1; --dim:#8b95a3; --faint:#5d6672;
+    --text:#e6ebf1; --dim:#8b95a3; --faint:#7d8794;
     --bid:#34b27b; --ask:#e5534b; --accent:#58a6ff; --warn:#d29922;
     --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
+  :root { color-scheme: dark; }
   * { box-sizing: border-box; }
+  ::selection { background:rgba(88,166,255,.35); color:var(--text); }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 var(--sans); }
   .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
   header { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); }
-  h1 { font-size:15px; margin:0; font-weight:600; letter-spacing:-.01em; }
+  h1 { font-size:17px; margin:0; font-weight:600; letter-spacing:-.01em; }
   h1 span { color:var(--dim); font-weight:500; }
   .toggle { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .toggle button { background:none; color:var(--dim); border:0; min-height:32px; padding:0 14px; font:500 13px var(--sans); cursor:pointer; }
   .toggle button + button { border-left:1px solid var(--line); }
-  .toggle button:hover { color:var(--text); }
+  .toggle button:hover:not(:disabled) { color:var(--text); }
+  .toggle button:disabled { cursor:default; opacity:.5; }
+  .source { display:flex; align-items:center; gap:10px; }
+  .hint { color:var(--faint); font-size:12px; }
   .toggle button[aria-pressed="true"] { background:var(--panel); color:var(--text); }
   .toggle button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   .status { display:inline-flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); }
   .status[data-state="ok"] .dot { background:var(--bid); }
   .status[data-state="down"] .dot { background:var(--ask); }
+  main { transition:opacity .3s ease-out; }
+  body[data-stale="true"] main { opacity:.55; }
   .spacer { flex:1; }
   .src { color:var(--faint); font-size:12px; }
   main { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:16px; padding:16px 20px 24px; max-width:1440px; margin:0 auto; }
@@ -35,7 +42,7 @@
   .col { display:grid; gap:16px; align-content:start; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px 16px; min-width:0; }
   .head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
-  h2 { font-size:13px; margin:0; font-weight:600; color:var(--text); }
+  h2 { font-size:14px; margin:0; font-weight:600; color:var(--text); }
   .meta { color:var(--dim); font-size:12px; }
   .chart { position:relative; height:280px; }
   canvas { position:absolute; inset:0; width:100%; height:100%; }
@@ -45,7 +52,7 @@
   .tiles.three { grid-template-columns:repeat(3, minmax(0,1fr)); }
   @media (max-width: 520px) { .tiles { grid-template-columns:repeat(2, minmax(0,1fr)); } .tiles.three { grid-template-columns:repeat(3, minmax(0,1fr)); } }
   .tile { border:1px solid var(--line-soft); background:var(--bg); border-radius:8px; padding:10px 12px; min-width:0; }
-  .tile b { display:block; font-size:20px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile b { display:block; font-size:22px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tile span { color:var(--dim); font-size:12px; }
   .tile[data-bad="true"] b { color:var(--ask); }
   .note { color:var(--dim); font-size:12px; margin:10px 0 0; }
@@ -57,15 +64,22 @@
   .buy { color:var(--bid); } .sell { color:var(--ask); }
   .books { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   .spread { color:var(--dim); font-size:12px; text-align:center; margin-top:8px; }
+  tr.lvl { position:relative; z-index:0; }
+  .bar { position:absolute; top:1px; bottom:1px; z-index:-1; pointer-events:none; border-radius:2px; }
+  .bid .bar { right:0; background:rgba(52,178,123,.16); }
+  .ask .bar { left:0; background:rgba(229,83,75,.16); }
   .placeholder td { color:var(--faint); text-align:center; padding:16px 0; }
 </style>
 </head>
 <body>
 <header>
   <h1>rust-orderbook <span>· BTC/USD</span></h1>
-  <div class="toggle" role="group" aria-label="Data source">
-    <button id="live" type="button" aria-pressed="false">Live</button>
-    <button id="replay" type="button" aria-pressed="false">Replay</button>
+  <div class="source">
+    <div class="toggle" role="group" aria-label="Data source" aria-describedby="source-hint">
+      <button id="live" type="button" aria-pressed="false" disabled>Live</button>
+      <button id="replay" type="button" aria-pressed="false" disabled>Replay</button>
+    </div>
+    <span class="hint" id="source-hint">Switches the feed for everyone watching</span>
   </div>
   <span class="status" id="status" data-state="wait" role="status"><span class="dot" aria-hidden="true"></span><span id="status-text">Connecting…</span></span>
   <span class="spacer"></span>
@@ -108,6 +122,7 @@
         <table><thead><tr><th scope="col">Ask (USD)</th><th scope="col">Size</th></tr></thead><tbody id="easks"><tr class="placeholder"><td colspan="2">No asks yet</td></tr></tbody></table>
       </div>
       <div class="spread num" id="espread"></div>
+      <p class="note">A lot is the engine's integer size unit; each synthetic order is 1–100 lots. Bars show cumulative size from the touch.</p>
     </section>
     <section>
       <div class="head"><h2>Trade tape</h2><span class="meta">latest 20 · size in lots</span></div>
