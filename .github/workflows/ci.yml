@@ -14,3 +14,7 @@ jobs:
         env: { PROPTEST_CASES: "10000" }
       - name: Replay recorded feed, 0 checksum mismatches
         run: cargo run --release -- replay data/btcusd-5min.jsonl
+      - name: Short load test (both layouts)
+        run: |
+          ./target/release/orderbook loadtest --engine btree --ops 500000
+          ./target/release/orderbook loadtest --engine array --ops 500000

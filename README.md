@@ -4,7 +4,7 @@ A price-time-priority limit order book and matching engine in Rust. It runs agai
 
 > The matching engine is driven by **synthetic order flow** around the live mid-price and by recorded exchange data. It never sends orders to an exchange and never trades real money.
 
-**Status:** not started. Build plan: Dec 18 to Dec 27, 2026.
+**Status:** milestones M0 to M3 done (feed, verified book, matching engine, benchmarks). Live view and deploy are next.
 
 ## Architecture
 
@@ -58,12 +58,23 @@ rust-orderbook/
 
 ## Results
 
-Every number here will come from a command in this README that anyone can rerun. None are measured yet.
+Every number here comes from a command anyone can rerun. Details and both runs of each: [bench/RESULTS.md](bench/RESULTS.md).
 
 | Metric | Value | Command |
 |---|---|---|
-| Orders per second (single core) | TBD | |
-| Match latency p50 / p99 / p99.9 (µs) | TBD | |
-| Winning layout speedup vs BTreeMap | TBD | |
-| Property-test cases per run | TBD | |
-| Checksum mismatches over 30 min live | TBD | |
+| Orders per second (single core, array layout) | 21.6M (median of 5, two runs) | `bench/run.sh 2000000 5` |
+| Match latency p50 / p99 / p99.9 (µs) | 0.05 / 0.29 to 0.36 / 0.68 to 0.76 | `bench/run.sh 2000000 5` |
+| Array + slab speedup vs BTreeMap on mixed flow | 1.9× | `bench/run.sh 2000000 5` |
+| Speedup from the profiled hasher fix | 1.8× (12.1M → 21.6M ops/s) | see RESULTS.md |
+| Property-test cases per run | 30,000 (10,000 per property, 3 properties) | `PROPTEST_CASES=10000 cargo test --release` |
+| Checksum mismatches, 5-min recorded BTC/USD replay | 0 of 69,853 | `cargo run --release -- replay data/btcusd-5min.jsonl` |
+| Checksum mismatches over 30 min live | not measured yet | `cargo run --release -- live --secs 1800` |
+
+## Run it
+
+```
+cargo run --release -- replay data/btcusd-5min.jsonl   # verify every Kraken checksum
+cargo run --release -- live --secs 60                  # follow the live feed
+cargo run --release -- record out.jsonl --secs 300     # record a new burst
+cargo run --release -- loadtest --engine array         # synthetic load test
+```
