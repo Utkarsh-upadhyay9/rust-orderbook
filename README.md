@@ -6,7 +6,7 @@ A price-time-priority limit order book and matching engine in Rust. It runs agai
 
 > The matching engine is driven by **synthetic order flow** around the live mid-price and by recorded exchange data. It never sends orders to an exchange and never trades real money.
 
-**Status:** milestones M0 to M5 built: feed, checksum-verified book, matching engine, benchmarks, live view and container. Hosting on Fly.io turns on once a `FLY_API_TOKEN` repository secret exists (see Deploy).
+**Live:** https://rust-orderbook-live.fly.dev (Fly.io, one shared-cpu-1x machine, deployed by CI on every push to `main`).
 
 ![Live view: Kraken depth, engine book, trade tape, latency and checksum counters](docs/demo.gif)
 
@@ -114,7 +114,7 @@ Multi-stage build with cargo-chef, distroless runtime, about 61 MB. CI builds th
 
 ## Deploy
 
-`.github/workflows/deploy.yml` deploys `fly.toml` (one always-on shared-cpu-1x, 256 MB machine) on every push to `main` once a `FLY_API_TOKEN` repository secret is set; without it the job skips. The page is served by the same app, so no separate static host is needed.
+`.github/workflows/deploy.yml` deploys `fly.toml` (one always-on shared-cpu-1x, 256 MB machine) on every push to `main` using the `FLY_API_TOKEN` repository secret (the job skips without it), then checks the public `/health`. The page is served by the same app, so no separate static host is needed.
 
 ## Tags
 

@@ -20,4 +20,11 @@ jobs:
         run: flyctl status >/dev/null 2>&1 || flyctl apps create rust-orderbook-live
       - name: Deploy
         if: env.FLY_API_TOKEN != ''
-        run: flyctl deploy --remote-only
+        run: |
+          flyctl deploy --remote-only --ha=false
+          flyctl scale count 1 --yes
+      - name: Public URL serves /health
+        if: env.FLY_API_TOKEN != ''
+        run: |
+          for i in $(seq 30); do curl -fsS https://rust-orderbook-live.fly.dev/health && exit 0; sleep 5; done
+          exit 1
